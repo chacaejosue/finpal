@@ -28,45 +28,30 @@ export function HeroSection() {
 
   return (
     <div className="relative w-full overflow-hidden border-b border-surface-container-high/40 bg-surface">
-      {/* Luces ambientales sutiles */}
-      <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[850px] max-w-[100vw] h-[420px] bg-gradient-to-b from-primary/20 via-primary/5 to-transparent blur-3xl pointer-events-none rounded-full" />
-      <div className="absolute top-1/4 right-0 w-[400px] h-[300px] bg-teal-500/10 blur-[100px] pointer-events-none rounded-full" />
+      {/* Luz ambiental sutil */}
+      <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[720px] max-w-[100vw] h-[340px] bg-gradient-to-b from-primary/10 via-primary/3 to-transparent blur-3xl pointer-events-none rounded-full" />
 
-      {/* Patrón de matriz sutil con máscara radial */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#8080800a_1px,transparent_1px),linear-gradient(to_bottom,#8080800a_1px,transparent_1px)] bg-[size:28px_28px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_25%,#000_60%,transparent_100%)] pointer-events-none" />
-
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 pt-8 sm:pt-14 pb-14 sm:pb-20 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 xl:gap-14 items-center">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 pt-10 sm:pt-16 pb-14 sm:pb-20 relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Columna izquierda */}
           <motion.div
-            className="lg:col-span-6 flex flex-col items-start space-y-6"
-            initial={{ opacity: 0, y: 16 }}
+            className="lg:col-span-6 flex flex-col items-start space-y-5"
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, ease: "easeOut" }}
+            transition={{ duration: 0.4, ease: "easeOut" }}
           >
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full badge-emerald text-xs font-semibold shadow-2xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Control de préstamos simple · Cifrado AES-256</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container-low border border-outline/15 text-xs font-medium text-on-surface-variant">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <span>Cuentas, préstamos y ventas a crédito</span>
             </div>
 
-            <h1 className="font-heading text-3xl sm:text-5xl lg:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.12] text-on-surface text-balance">
-              Préstamos personales y cobro de intereses,{" "}
-              <span className="relative inline-block text-primary font-bold">
-                simplificados.
-                <span className="absolute left-0 right-0 -bottom-1.5 h-1 overflow-hidden rounded-full bg-primary/20">
-                  <motion.span
-                    className="absolute inset-y-0 w-1/2 rounded-full bg-primary"
-                    initial={{ x: "-100%" }}
-                    animate={{ x: "200%" }}
-                    transition={{ duration: 2.2, ease: "easeInOut", repeat: Infinity, repeatDelay: 1.2 }}
-                  />
-                </span>
-                <span className="absolute left-0 right-0 -bottom-1.5 h-1 rounded-full border-b-2 border-primary/30" />
-              </span>
+            <h1 className="font-heading text-3xl sm:text-5xl lg:text-[3.1rem] font-extrabold tracking-tight leading-[1.1] text-on-surface text-balance">
+              Tus préstamos y ventas en cuotas,{" "}
+              <span className="text-primary">bajo control.</span>
             </h1>
 
             <p className="text-sm sm:text-base lg:text-lg text-on-surface-variant max-w-xl leading-relaxed">
-              Registra préstamos, calcula intereses al instante y cobra a tiempo con recibos digitales. Sin hojas de cálculo ni desorden.
+              Registra dinero prestado o ventas a crédito, controla el saldo de tus cuentas y cobra a tiempo con recibos digitales.
             </p>
 
             {/* Botones de acción principales + acceso directo a iniciar sesión */}
@@ -120,43 +105,15 @@ export function HeroSection() {
             </div>
           </motion.div>
 
-          {/* Columna derecha: Mockup interactivo */}
+          {/* Columna derecha: Mockup interactivo limpio */}
           <motion.div
             className="lg:col-span-6 relative flex flex-col items-center justify-center w-full"
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.1, ease: "easeOut" }}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.08, ease: "easeOut" }}
           >
-            {/* Floating Chip 1 */}
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: [0, -6, 0] }}
-              transition={{
-                opacity: { delay: 0.4, duration: 0.4 },
-                y: { repeat: Infinity, duration: 4, ease: "easeInOut", delay: 0.4 },
-              }}
-              className="hidden sm:flex absolute -top-3.5 -right-2 z-20 items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-highest/95 backdrop-blur-md border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold shadow-lg pointer-events-none"
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Cobro registrado +$200.00</span>
-            </motion.div>
-
-            {/* Floating Chip 2 */}
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: [0, 6, 0] }}
-              transition={{
-                opacity: { delay: 0.5, duration: 0.4 },
-                y: { repeat: Infinity, duration: 4.5, ease: "easeInOut", delay: 0.8 },
-              }}
-              className="hidden sm:flex absolute -bottom-3 -left-3 z-20 items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-highest/95 backdrop-blur-md border border-surface-container-high/80 text-on-surface text-xs font-semibold shadow-lg pointer-events-none"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-primary" />
-              <span>Cifrado AES-256 en servidor</span>
-            </motion.div>
-
             {/* Contenedor Mockup Ventana */}
-            <div className="relative w-full rounded-2xl bg-surface-container-lowest border border-surface-container-high/80 p-4 sm:p-5 shadow-2xl">
+            <div className="relative w-full rounded-2xl bg-surface-container-lowest border border-outline/15 p-4 sm:p-5 shadow-lg">
               {/* Barra de cabecera con pestañas */}
               <div className="flex items-center justify-between gap-2 pb-3 px-1 border-b border-surface-container-low mb-3.5">
                 <div className="flex items-center gap-2">

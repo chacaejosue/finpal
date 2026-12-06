@@ -1386,7 +1386,7 @@ export function DashboardShell({
             title={
               {
                 contact: "Agregar persona",
-                loan: "Prestar dinero",
+                loan: "Nuevo préstamo o venta",
                 payment: "Anotar cobro",
                 account: "Crear cuenta",
                 movement: "Nuevo movimiento",
@@ -1431,42 +1431,38 @@ export function DashboardShell({
                 </p>
               )}
 
-              <div className="pt-2 space-y-2.5">
-                <SlideToConfirm
-                  submitting={submitting}
-                  resetTrigger={`${modal}-${formError ?? ""}`}
-                  onConfirm={() => {
-                    if (formRef.current) {
-                      if (!formRef.current.checkValidity()) {
-                        formRef.current.reportValidity();
-                        return false;
-                      }
-                      formRef.current.requestSubmit();
-                      return true;
-                    }
-                    return false;
-                  }}
-                  label={
-                    modal === "loan"
-                      ? "Desliza para guardar el préstamo"
-                      : modal === "payment"
-                      ? "Desliza para anotar este cobro"
-                      : modal === "movement"
-                      ? "Desliza para guardar el movimiento"
-                      : modal === "account"
-                      ? "Desliza para crear la cuenta"
-                      : "Desliza para guardar"
-                  }
-                />
-                <div className="flex justify-center">
-                  <button
-                    type="button"
-                    onClick={handleSafeCloseModal}
-                    className="text-xs font-semibold text-on-surface-variant hover:text-on-surface py-1 transition-colors cursor-pointer"
-                  >
-                    Cerrar sin guardar
-                  </button>
-                </div>
+              <div className="pt-2 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={handleSafeCloseModal}
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Guardando...</span>
+                    </>
+                  ) : (
+                    <span>
+                      {modal === "loan"
+                        ? "Guardar registro"
+                        : modal === "payment"
+                        ? "Registrar cobro"
+                        : modal === "movement"
+                        ? "Guardar movimiento"
+                        : modal === "account"
+                        ? "Crear cuenta"
+                        : "Guardar"}
+                    </span>
+                  )}
+                </button>
               </div>
             </form>
           </ModalWrapper>
@@ -1779,9 +1775,9 @@ function DateField({
 }
 
 const inputCls =
-  "w-full h-10 px-3.5 rounded-xl bg-surface-container-lowest border border-surface-container-high/90 text-base sm:text-sm text-on-surface placeholder:text-on-surface-variant/40 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all";
+  "w-full h-10 px-3.5 rounded-xl bg-surface-container-low/40 focus:bg-surface-container-lowest border border-outline/20 text-base sm:text-sm text-on-surface placeholder:text-on-surface-variant/45 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-all";
 const selectCls =
-  "w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-lowest border border-surface-container-high/90 text-base sm:text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all cursor-pointer";
+  "w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low/40 focus:bg-surface-container-lowest border border-outline/20 text-base sm:text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-all cursor-pointer";
 
 function ContactoForm() {
   return (
@@ -1930,6 +1926,8 @@ function PrestamoForm({
   onCreateAccount: () => void;
 }) {
   const initialRate = preset?.tasa !== undefined ? preset.tasa : tasaPredeterminada;
+  const [tipoRegistro, setTipoRegistro] = useState<"prestamo" | "venta_credito">("prestamo");
+  const esVentaCredito = tipoRegistro === "venta_credito";
   const [esNuevoDeudor, setEsNuevoDeudor] = useState(
     contactos.length === 0 || !preset?.contactId,
   );
@@ -1944,6 +1942,8 @@ function PrestamoForm({
   const [fechaInicio, setFechaInicio] = useState(() => getLocalDateString());
   const [diaPago, setDiaPago] = useState(preset?.diaPago ?? new Date().getDate());
   const [metodoEntrega, setMetodoEntrega] = useState("");
+  const [notas, setNotas] = useState("");
+  const [mostrarAvanzado, setMostrarAvanzado] = useState(false);
 
   // Estados para Préstamo Histórico / Migrado
   const [esHistorico, setEsHistorico] = useState(false);
@@ -1992,11 +1992,47 @@ function PrestamoForm({
 
   return (
     <div className="space-y-4">
-      {/* ¿A quién le prestas? */}
+      <input type="hidden" name="tipo_registro" value={tipoRegistro} />
+
+      {/* Selector de tipo: Préstamo de dinero vs Venta / Crédito */}
+      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-container-low/70 border border-outline/15 text-xs">
+        <button
+          type="button"
+          onClick={() => {
+            setTipoRegistro("prestamo");
+            setDescontarDeCuenta(!esHistorico);
+            setMetodoEntrega("");
+          }}
+          className={`py-2 px-3 rounded-lg transition-all cursor-pointer font-semibold text-center ${
+            !esVentaCredito
+              ? "bg-surface-container-lowest text-primary shadow-2xs"
+              : "text-on-surface-variant hover:text-on-surface"
+          }`}
+        >
+          Préstamo de dinero
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setTipoRegistro("venta_credito");
+            setDescontarDeCuenta(false);
+            setMetodoEntrega("");
+          }}
+          className={`py-2 px-3 rounded-lg transition-all cursor-pointer font-semibold text-center ${
+            esVentaCredito
+              ? "bg-surface-container-lowest text-primary shadow-2xs"
+              : "text-on-surface-variant hover:text-on-surface"
+          }`}
+        >
+          Venta / Crédito
+        </button>
+      </div>
+
+      {/* ¿A quién le prestas o vendes? */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
           <label className="text-xs font-semibold text-on-surface">
-            ¿A quién le prestas? <span className="text-primary">*</span>
+            {esVentaCredito ? "¿A quién le vendes o fías?" : "¿A quién le prestas?"} <span className="text-primary">*</span>
           </label>
           {contactos.length > 0 && (
             <div className="flex items-center gap-1 bg-surface-container-low p-0.5 rounded-lg border border-outline/15 text-[11px]">
@@ -2064,9 +2100,9 @@ function PrestamoForm({
         )}
       </div>
 
-      {/* Monto del préstamo y Motivo */}
+      {/* Monto y Concepto */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <FormField label="¿Cuánto dinero vas a prestar?" required>
+        <FormField label={esVentaCredito ? "Monto total a cobrar" : "¿Cuánto dinero vas a prestar?"} required>
           <div className="relative flex items-center">
             <span className="absolute left-3.5 text-xs font-bold text-on-surface-variant select-none pointer-events-none">
               BOB
@@ -2084,27 +2120,26 @@ function PrestamoForm({
           </div>
         </FormField>
 
-        <FormField label="¿Para qué es o cómo lo recuerdas?" hint="Opcional">
+        <FormField label={esVentaCredito ? "¿Qué producto o servicio vendiste?" : "¿Para qué es o cómo lo recuerdas?"} hint="Opcional">
           <input
             type="text"
             name="nombre"
             defaultValue={preset?.nombre ?? ""}
             className={inputCls}
-            placeholder="Ej. Mercadería, Moto, Ayuda de palabra..."
+            placeholder={esVentaCredito ? "Ej. Producto digital, Curso, Celular..." : "Ej. Mercadería, Moto, Ayuda de palabra..."}
           />
         </FormField>
       </div>
 
       {/* Condición de interés */}
-      <div className="rounded-xl border border-outline/15 bg-surface-container-low/40 p-3 space-y-2.5">
+      <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-semibold text-on-surface flex items-center gap-1.5">
-            <Percent className="w-3.5 h-3.5 text-primary" />
-            <span>Condición del préstamo</span>
+          <label className="text-xs font-semibold text-on-surface">
+            {esVentaCredito ? "Interés del crédito" : "Interés mensual"}
           </label>
           <input type="hidden" name="cobra_interes" value={cobraInteres ? "true" : "false"} />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-container-low/70 border border-outline/15 text-xs">
           <button
             type="button"
             onClick={() => {
@@ -2113,13 +2148,13 @@ function PrestamoForm({
                 setTasaInteres(tasaPredeterminada > 0 ? tasaPredeterminada : 3);
               }
             }}
-            className={`py-2 px-3 rounded-lg border transition-all cursor-pointer font-medium text-center whitespace-nowrap ${
+            className={`py-1.5 px-3 rounded-lg transition-all cursor-pointer font-medium text-center ${
               cobraInteres
-                ? "bg-primary text-on-primary font-semibold shadow-xs border-primary"
-                : "bg-surface-container-lowest border-outline/15 text-on-surface-variant hover:text-on-surface"
+                ? "bg-surface-container-lowest text-primary font-semibold shadow-2xs"
+                : "text-on-surface-variant hover:text-on-surface"
             }`}
           >
-            Con interés mensual
+            Con interés
           </button>
           <button
             type="button"
@@ -2127,19 +2162,19 @@ function PrestamoForm({
               setCobraInteres(false);
               setTasaInteres(0);
             }}
-            className={`py-2 px-3 rounded-lg border transition-all cursor-pointer font-medium text-center whitespace-nowrap ${
+            className={`py-1.5 px-3 rounded-lg transition-all cursor-pointer font-medium text-center ${
               !cobraInteres
-                ? "bg-primary text-on-primary font-semibold shadow-xs border-primary"
-                : "bg-surface-container-lowest border-outline/15 text-on-surface-variant hover:text-on-surface"
+                ? "bg-surface-container-lowest text-primary font-semibold shadow-2xs"
+                : "text-on-surface-variant hover:text-on-surface"
             }`}
           >
-            Sin interés (amigo o familiar)
+            Sin interés (0%)
           </button>
         </div>
 
         {cobraInteres ? (
-          <div className="space-y-2 pt-1 border-t border-outline/10">
-            <div className="flex items-center gap-2 sm:gap-3">
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-center gap-2">
               <div className="relative flex items-center flex-1">
                 <input
                   type="number"
@@ -2157,16 +2192,16 @@ function PrestamoForm({
                   % al mes
                 </span>
               </div>
-              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 {presetsTasa.map((rate) => (
                   <button
                     key={rate}
                     type="button"
                     onClick={() => setTasaInteres(rate)}
-                    className={`px-2 sm:px-2.5 py-1.5 text-xs rounded-lg border transition-all cursor-pointer ${
+                    className={`px-2.5 py-2 text-xs rounded-lg border transition-all cursor-pointer ${
                       Number(tasaInteres) === rate
                         ? "bg-primary/10 border-primary text-primary font-bold"
-                        : "bg-surface-container-lowest border-outline/15 text-on-surface-variant hover:text-on-surface"
+                        : "bg-surface-container-low/40 border-outline/15 text-on-surface-variant hover:text-on-surface"
                     }`}
                   >
                     {rate}%
@@ -2174,17 +2209,12 @@ function PrestamoForm({
                 ))}
               </div>
             </div>
-            {Number(tasaInteres) > 3 ? (
+            {Number(tasaInteres) > 3 && (
               <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium leading-tight flex items-start gap-1">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>
-                  <b>Ojo de amigo:</b> En Bolivia la ley fija 3% mensual como tope sugerido (Cód. Civil Art. 409). FinPal guardará el porcentaje que tú decidas.
+                  En Bolivia la ley sugiere hasta 3% mensual (Cód. Civil Art. 409). Se guardará tu tasa.
                 </span>
-              </p>
-            ) : (
-              <p className="text-[11px] text-on-surface-variant flex items-center gap-1">
-                <Info className="w-3.5 h-3.5 text-primary shrink-0" />
-                <span>En Bolivia la ley sugiere hasta un 3% mensual (Código Civil Art. 409).</span>
               </p>
             )}
           </div>
@@ -2195,7 +2225,7 @@ function PrestamoForm({
 
       {/* Fechas */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <FormField label="Fecha de entrega" required>
+        <FormField label={esVentaCredito ? "Fecha de venta" : "Fecha de entrega"} required>
           <DateField
             name="fecha_inicio"
             required
@@ -2223,200 +2253,22 @@ function PrestamoForm({
         </FormField>
       </div>
 
-      {/* Sección Préstamo Histórico / Migración de Excel */}
-      <div className="rounded-2xl border border-primary/25 bg-primary/5 p-3 sm:p-4 space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <History className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-xs sm:text-sm font-semibold text-on-surface">
-                ¿Es un préstamo anterior que ya estaba en curso?
-              </p>
-              <p className="text-[11px] text-on-surface-variant leading-tight">
-                Para préstamos traídos de Excel, cuadernos o meses pasados
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={esHistorico}
-            onClick={handleToggleHistorico}
-            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/20 ${
-              esHistorico ? "bg-primary" : "bg-outline/25 hover:bg-outline/40"
-            }`}
-          >
-            <span
-              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                esHistorico ? "translate-x-5" : "translate-x-0"
-              }`}
-            />
-          </button>
-        </div>
-
-        {esHistorico && (
-          <div className="pt-2 border-t border-primary/15 space-y-3">
-            {/* Protección de Saldos en Cuentas */}
-            <div className="rounded-xl border border-outline/15 bg-surface-container-lowest p-3">
-              <label className="flex items-start gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={!descontarDeCuenta}
-                  onChange={(e) => setDescontarDeCuenta(!e.target.checked)}
-                  className="w-4 h-4 mt-0.5 rounded accent-primary cursor-pointer shrink-0"
-                />
-                <div className="text-xs">
-                  <span className="font-semibold text-on-surface block">
-                    El dinero ya fue entregado en el pasado (no descontar de mis cuentas)
-                  </span>
-                  <span className="text-[11px] text-on-surface-variant block mt-0.5 leading-relaxed">
-                    Recomendado. No restará dinero del saldo actual de tu caja o banco ni creará salidas de efectivo hoy.
-                  </span>
-                </div>
-              </label>
-            </div>
-
-            {/* Asistente de cuotas ya cubiertas */}
-            <div className="rounded-xl border border-outline/15 bg-surface-container-lowest p-3 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="text-xs font-semibold text-on-surface flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-primary" />
-                    ¿Qué meses ya te pagaron antes de hoy?
-                  </span>
-                  <span className="text-[11px] text-on-surface-variant block">
-                    {mesesTranscurridos.length} cuota{mesesTranscurridos.length === 1 ? "" : "s"} transcurrida{mesesTranscurridos.length === 1 ? "" : "s"} desde la fecha de entrega
-                  </span>
-                </div>
-                {mesesTranscurridos.length > 0 && (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={handleMarcarTodos}
-                      className="text-[11px] font-bold text-primary hover:underline px-2 py-1 rounded bg-primary/10 transition-colors cursor-pointer"
-                    >
-                      Marcar todos al día
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDesmarcarTodos}
-                      className="text-[11px] text-on-surface-variant hover:text-on-surface px-2 py-1 transition-colors cursor-pointer"
-                    >
-                      Desmarcar
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {mesesTranscurridos.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 max-h-48 overflow-y-auto pr-1">
-                  {mesesTranscurridos.map((m) => {
-                    const checked = cuotasSeleccionadas.includes(m.fecha);
-                    return (
-                      <label
-                        key={m.fecha}
-                        className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition-all ${
-                          checked
-                            ? "bg-primary/10 border-primary/50 text-on-surface font-medium"
-                            : "bg-surface-container-low/60 border-outline/10 text-on-surface-variant hover:bg-surface-container-low"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleCuota(m.fecha)}
-                          className="w-4 h-4 rounded accent-primary cursor-pointer shrink-0"
-                        />
-                        <span className="truncate">{m.label}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="p-2.5 rounded-lg bg-surface-container-low/50 border border-outline/10 text-xs text-on-surface-variant flex items-center gap-2">
-                  <Info className="w-4 h-4 text-primary shrink-0" />
-                  <span>
-                    La fecha de entrega seleccionada es reciente. No hay cuotas vencidas antes de hoy; el primer cobro vencerá en la fecha programada.
-                  </span>
-                </div>
-              )}
-
-              {/* Amortización de capital acumulado en esos meses */}
-              <div className="pt-2 border-t border-outline/10 space-y-2">
-                <label className="text-xs font-semibold text-on-surface block">
-                  ¿Te devolvieron parte del capital en estos meses?
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHuboAmortizacion(false);
-                      setCapitalAmortizado(0);
-                    }}
-                    className={`py-1.5 px-3 rounded-lg border transition-all cursor-pointer font-medium text-center ${
-                      !huboAmortizacion
-                        ? "bg-primary text-on-primary font-semibold shadow-xs border-primary"
-                        : "bg-surface-container-lowest border-outline/15 text-on-surface-variant hover:text-on-surface"
-                    }`}
-                  >
-                    Solo pagaron intereses
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setHuboAmortizacion(true)}
-                    className={`py-1.5 px-3 rounded-lg border transition-all cursor-pointer font-medium text-center ${
-                      huboAmortizacion
-                        ? "bg-primary text-on-primary font-semibold shadow-xs border-primary"
-                        : "bg-surface-container-lowest border-outline/15 text-on-surface-variant hover:text-on-surface"
-                    }`}
-                  >
-                    También devolvieron capital
-                  </button>
-                </div>
-                {huboAmortizacion && (
-                  <div className="pt-1 space-y-1">
-                    <div className="relative flex items-center">
-                      <span className="absolute left-3 text-xs font-bold text-on-surface-variant pointer-events-none select-none">
-                        BOB
-                      </span>
-                      <input
-                        type="number"
-                        min={0}
-                        step="0.01"
-                        value={capitalAmortizado || ""}
-                        onChange={(e) => setCapitalAmortizado(e.target.value === "" ? 0 : Number(e.target.value))}
-                        placeholder="Monto de capital ya devuelto"
-                        className={`${inputCls} pl-12 font-mono`}
-                      />
-                    </div>
-                    <p className="text-[11px] text-on-surface-variant leading-tight">
-                      El saldo pendiente del préstamo se inicializará descontando este abono previo.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-
-        <input type="hidden" name="es_historico" value={esHistorico ? "true" : "false"} />
-        <input type="hidden" name="descontar_de_cuenta" value={descontarDeCuenta ? "true" : "false"} />
-        <input type="hidden" name="cuotas_historicas_pagadas" value={JSON.stringify(cuotasSeleccionadas)} />
-        <input type="hidden" name="capital_amortizado_previo" value={String(capitalAmortizado || 0)} />
-      </div>
-
       {/* Cuenta de origen */}
       <div className="space-y-1.5">
-        {!esHistorico || descontarDeCuenta ? (
+        {esVentaCredito ? (
+          <div className="flex items-center gap-2 rounded-xl bg-emerald-500/8 px-3 py-2 text-[11px] text-emerald-700 dark:text-emerald-300">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Sin salida de caja: al cobrar las cuotas elegirás a qué cuenta entra el dinero.</span>
+            <input type="hidden" name="cuenta_dinero_id" value="" />
+          </div>
+        ) : !esHistorico || descontarDeCuenta ? (
           <>
-            <FormField label="¿De dónde salió el dinero prestado?" required>
+            <FormField label="¿De dónde salió el dinero?" required>
               <select name="cuenta_dinero_id" required className={selectCls}>
-                <option value="">— Elige de dónde sale —</option>
+                <option value="">— Elige una cuenta —</option>
                 {cuentas.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.nombre} (Tiene: {money(c.saldo)})
+                    {c.nombre} ({money(c.saldo)})
                   </option>
                 ))}
               </select>
@@ -2445,11 +2297,9 @@ function PrestamoForm({
             )}
           </>
         ) : (
-          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 flex items-center justify-between text-xs text-on-surface-variant">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>Tus cuentas actuales no se verán afectadas (dinero entregado en el pasado).</span>
-            </div>
+          <div className="flex items-center gap-2 rounded-xl bg-emerald-500/8 px-3 py-2 text-[11px] text-emerald-700 dark:text-emerald-300">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>Tus cuentas actuales no se verán afectadas (registro anterior).</span>
             {cuentas.length > 0 && (
               <input type="hidden" name="cuenta_dinero_id" value={cuentas[0]?.id || ""} />
             )}
@@ -2457,50 +2307,257 @@ function PrestamoForm({
         )}
       </div>
 
-      {/* Método de entrega */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <label className="text-xs font-semibold text-on-surface">¿Cómo le entregaste el dinero?</label>
-          <span className="text-[11px] text-on-surface-variant">Opcional</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {["Efectivo en mano", "Transferencia bancaria", "Pago QR", "Depósito"].map((m) => {
-            const active = metodoEntrega === m;
-            return (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMetodoEntrega(active ? "" : m)}
-                className={`text-xs px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
-                  active
-                    ? "bg-primary text-on-primary border-primary font-semibold shadow-xs"
-                    : "bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface border-outline/15"
-                }`}
-              >
-                {m}
-              </button>
-            );
-          })}
-        </div>
-        <input
-          type="text"
-          name="metodo_entrega"
-          value={metodoEntrega}
-          onChange={(e) => setMetodoEntrega(e.target.value)}
-          placeholder="O escribe otro medio (ej. Cheque, Tigo Money...)"
-          className={`${inputCls} h-9 text-xs`}
-        />
-      </div>
+      {/* Inputs ocultos siempre presentes para envío consistente */}
+      <input type="hidden" name="es_historico" value={esHistorico ? "true" : "false"} />
+      <input type="hidden" name="descontar_de_cuenta" value={descontarDeCuenta ? "true" : "false"} />
+      <input type="hidden" name="cuotas_historicas_pagadas" value={JSON.stringify(cuotasSeleccionadas)} />
+      <input type="hidden" name="capital_amortizado_previo" value={String(capitalAmortizado || 0)} />
+      {!mostrarAvanzado && (
+        <>
+          <input type="hidden" name="metodo_entrega" value={metodoEntrega} />
+          <input type="hidden" name="notas" value={notas} />
+        </>
+      )}
 
-      {/* Notas */}
-      <FormField label="Detalles o acuerdos de palabra" hint="Opcional">
-        <textarea
-          name="notas"
-          rows={2}
-          className={`${inputCls} h-auto py-2 resize-none`}
-          placeholder="Garantías, acuerdos especiales, recordatorios..."
-        />
-      </FormField>
+      {/* Divulgación progresiva para opciones secundarias */}
+      <div className="pt-1 border-t border-outline/10">
+        <button
+          type="button"
+          onClick={() => setMostrarAvanzado((v) => !v)}
+          className="flex items-center justify-between w-full py-1.5 text-xs font-semibold text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
+        >
+          <span>
+            {mostrarAvanzado
+              ? "Ocultar opciones adicionales"
+              : "+ Más opciones (notas, forma de entrega o registro anterior)"}
+          </span>
+          <ChevronDown
+            className={`w-4 h-4 transition-transform duration-200 ${mostrarAvanzado ? "rotate-180 text-primary" : ""}`}
+          />
+        </button>
+
+        {mostrarAvanzado && (
+          <div className="pt-3 space-y-4">
+            {/* Método de entrega */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-on-surface">
+                  {esVentaCredito ? "¿Cómo entregaste el producto?" : "¿Cómo le entregaste el dinero?"}
+                </label>
+                <span className="text-[11px] text-on-surface-variant">Opcional</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(esVentaCredito
+                  ? ["Entrega digital", "En persona", "Envío / Delivery", "Otro"]
+                  : ["Efectivo en mano", "Transferencia bancaria", "Pago QR", "Depósito"]
+                ).map((m) => {
+                  const active = metodoEntrega === m;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => setMetodoEntrega(active ? "" : m)}
+                      className={`text-xs px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+                        active
+                          ? "bg-primary text-on-primary border-primary font-semibold shadow-xs"
+                          : "bg-surface-container-low/50 hover:bg-surface-container text-on-surface-variant hover:text-on-surface border-outline/15"
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  );
+                })}
+              </div>
+              <input
+                type="text"
+                name="metodo_entrega"
+                value={metodoEntrega}
+                onChange={(e) => setMetodoEntrega(e.target.value)}
+                placeholder={
+                  esVentaCredito
+                    ? "O escribe otro detalle (ej. WhatsApp, Correo...)"
+                    : "O escribe otro medio (ej. Cheque, Tigo Money...)"
+                }
+                className={`${inputCls} h-9 text-xs`}
+              />
+            </div>
+
+            {/* Notas */}
+            <FormField label="Detalles o acuerdos" hint="Opcional">
+              <textarea
+                name="notas"
+                rows={2}
+                value={notas}
+                onChange={(e) => setNotas(e.target.value)}
+                className={`${inputCls} h-auto py-2 resize-none`}
+                placeholder="Garantías, acuerdos especiales, recordatorios..."
+              />
+            </FormField>
+
+            {/* Registro anterior / Migración */}
+            <div className="pt-2 border-t border-outline/10 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <History className="w-4 h-4 text-primary shrink-0" />
+                  <div>
+                    <p className="text-xs font-semibold text-on-surface">
+                      {esVentaCredito
+                        ? "¿Es una venta anterior ya en curso?"
+                        : "¿Es un préstamo anterior ya en curso?"}
+                    </p>
+                    <p className="text-[11px] text-on-surface-variant leading-tight">
+                      Para registros traídos de Excel o meses pasados
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={esHistorico}
+                  onClick={handleToggleHistorico}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/20 ${
+                    esHistorico ? "bg-primary" : "bg-outline/25 hover:bg-outline/40"
+                  }`}
+                >
+                  <span
+                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                      esHistorico ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {esHistorico && (
+                <div className="space-y-3 pl-1">
+                  {!esVentaCredito && (
+                    <label className="flex items-start gap-2.5 cursor-pointer text-xs">
+                      <input
+                        type="checkbox"
+                        checked={!descontarDeCuenta}
+                        onChange={(e) => setDescontarDeCuenta(!e.target.checked)}
+                        className="w-4 h-4 mt-0.5 rounded accent-primary cursor-pointer shrink-0"
+                      />
+                      <div>
+                        <span className="font-semibold text-on-surface block">
+                          No descontar de mis cuentas actuales
+                        </span>
+                        <span className="text-[11px] text-on-surface-variant block">
+                          El dinero ya fue entregado en el pasado.
+                        </span>
+                      </div>
+                    </label>
+                  )}
+
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-on-surface">
+                        ¿Qué meses ya te pagaron? ({mesesTranscurridos.length})
+                      </span>
+                      {mesesTranscurridos.length > 0 && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={handleMarcarTodos}
+                            className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                          >
+                            Marcar todos
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleDesmarcarTodos}
+                            className="text-[11px] text-on-surface-variant hover:text-on-surface cursor-pointer"
+                          >
+                            Limpiar
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {mesesTranscurridos.length > 0 ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-1">
+                        {mesesTranscurridos.map((m) => {
+                          const checked = cuotasSeleccionadas.includes(m.fecha);
+                          return (
+                            <label
+                              key={m.fecha}
+                              className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition-all ${
+                                checked
+                                  ? "bg-primary/10 border-primary/40 text-on-surface font-medium"
+                                  : "bg-surface-container-low/40 border-outline/15 text-on-surface-variant"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleCuota(m.fecha)}
+                                className="w-3.5 h-3.5 rounded accent-primary cursor-pointer shrink-0"
+                              />
+                              <span className="truncate">{m.label}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-on-surface-variant">
+                        La fecha seleccionada es reciente; no hay cuotas vencidas previas.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-on-surface block">
+                      ¿Ya te devolvieron parte del capital?
+                    </label>
+                    <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-container-low/70 border border-outline/15 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHuboAmortizacion(false);
+                          setCapitalAmortizado(0);
+                        }}
+                        className={`py-1.5 px-2 rounded-lg transition-all cursor-pointer font-medium text-center ${
+                          !huboAmortizacion
+                            ? "bg-surface-container-lowest text-primary font-semibold shadow-2xs"
+                            : "text-on-surface-variant"
+                        }`}
+                      >
+                        No, solo intereses
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setHuboAmortizacion(true)}
+                        className={`py-1.5 px-2 rounded-lg transition-all cursor-pointer font-medium text-center ${
+                          huboAmortizacion
+                            ? "bg-surface-container-lowest text-primary font-semibold shadow-2xs"
+                            : "text-on-surface-variant"
+                        }`}
+                      >
+                        Sí, abonaron capital
+                      </button>
+                    </div>
+                    {huboAmortizacion && (
+                      <div className="relative flex items-center">
+                        <span className="absolute left-3 text-xs font-bold text-on-surface-variant pointer-events-none select-none">
+                          BOB
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={capitalAmortizado || ""}
+                          onChange={(e) => setCapitalAmortizado(e.target.value === "" ? 0 : Number(e.target.value))}
+                          placeholder="Capital ya devuelto"
+                          className={`${inputCls} pl-12 font-mono`}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

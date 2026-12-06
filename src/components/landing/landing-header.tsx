@@ -10,8 +10,6 @@ import { clearSessionAccent } from "@/lib/theme-utils";
 
 const navLinks = [
   { href: "#simulador", label: "Simulador" },
-  { href: "#vista-sistema", label: "Sistema" },
-  { href: "#centralizar", label: "Por qué FinPal" },
   { href: "#alcance", label: "Funciones" },
   { href: "#faq", label: "Preguntas" },
 ];

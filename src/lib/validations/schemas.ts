@@ -35,6 +35,7 @@ export type CuentaDineroInput = z.infer<typeof cuentaDineroSchema>;
  *   sobre la marcha (`contacto_nombre`).
  */
 export const prestamoSchema = z.object({
+  tipo_registro: z.enum(["prestamo", "venta_credito"]).default("prestamo"),
   contacto_id: z.string().uuid("Selecciona un contacto válido").optional().or(z.literal("")),
   contacto_nombre: z.string().trim().max(150).optional().default(""),
   nombre: z.string().trim().max(150).optional().default(""),
@@ -53,16 +54,20 @@ export const prestamoSchema = z.object({
 }).transform((d) => {
   // Coerción coherente con la restricción de base de datos
   const tieneInteres = Boolean(d.cobra_interes) && d.tasa_interes_mensual > 0;
+  // Una venta a crédito no descuenta saldo de ninguna cuenta de origen
+  const descontarDeCuenta = d.tipo_registro === "venta_credito" ? false : d.descontar_de_cuenta;
   return {
     ...d,
     cobra_interes: tieneInteres,
     tasa_interes_mensual: tieneInteres ? d.tasa_interes_mensual : 0,
+    descontar_de_cuenta: descontarDeCuenta,
   };
 }).refine(
   (d) => Boolean(d.contacto_id || d.contacto_nombre),
   { message: "Selecciona un deudor o escribe su nombre", path: ["contacto_id"] }
 ).refine(
   (d) => {
+    if (d.tipo_registro === "venta_credito") return true;
     // Si no es histórico o si se solicita descontar de cuenta, cuenta_dinero_id es requerida
     if (!d.es_historico || d.descontar_de_cuenta) {
       return Boolean(d.cuenta_dinero_id);
