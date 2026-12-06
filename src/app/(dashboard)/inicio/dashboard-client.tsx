@@ -1809,6 +1809,7 @@ function PrestamosView({
   const [tab, setTab] = useState<"activos" | "pagados">("activos");
   const [busqueda, setBusqueda] = useState("");
   const [subFiltro, setSubFiltro] = useState<"todos" | "al_dia" | "atrasados" | "vencen_hoy">("todos");
+  const [filtroTipoRegistro, setFiltroTipoRegistro] = useState<"todos" | "prestamo" | "venta_credito">("todos");
   const [prestamoAAnular, setPrestamoAAnular] = useState<Prestamo | null>(null);
   const [isAnulandoPrestamo, setIsAnulandoPrestamo] = useState(false);
 
@@ -1878,6 +1879,10 @@ function PrestamosView({
 
   const displayed = useMemo(() => {
     return baseDisplayed.filter((l) => {
+      if (filtroTipoRegistro !== "todos") {
+        const tipo = l.tipo_registro === "venta_credito" ? "venta_credito" : "prestamo";
+        if (tipo !== filtroTipoRegistro) return false;
+      }
       if (tab === "activos") {
         if (subFiltro === "al_dia" && l.estado !== "activo") return false;
         if (subFiltro === "atrasados" && l.estado !== "atrasado") return false;
@@ -1891,7 +1896,7 @@ function PrestamosView({
       }
       return true;
     });
-  }, [baseDisplayed, tab, subFiltro, busqueda]);
+  }, [baseDisplayed, tab, subFiltro, filtroTipoRegistro, busqueda]);
 
   return (
     <div className="space-y-6">
@@ -1902,8 +1907,8 @@ function PrestamosView({
         className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-surface-container-high/60"
       >
         <div>
-          <h1 className="font-heading text-2xl font-extrabold text-on-surface">Préstamos</h1>
-          <p className="text-xs text-on-surface-variant mt-0.5">Cartera de créditos, amortizaciones, simulador y expedientes activos.</p>
+          <h1 className="font-heading text-2xl font-extrabold text-on-surface">Préstamos y Créditos</h1>
+          <p className="text-xs text-on-surface-variant mt-0.5">Cartera de préstamos, ventas a crédito, amortizaciones y expedientes activos.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -2079,6 +2084,27 @@ function PrestamosView({
               ))}
             </div>
           )}
+
+          <div className="flex items-center gap-1 bg-surface-container-low p-1 rounded-xl overflow-x-auto">
+            {[
+              { id: "todos", label: "Todo tipo" },
+              { id: "prestamo", label: "Préstamos" },
+              { id: "venta_credito", label: "Ventas a crédito" },
+            ].map((tf) => (
+              <button
+                key={tf.id}
+                type="button"
+                onClick={() => setFiltroTipoRegistro(tf.id as typeof filtroTipoRegistro)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                  filtroTipoRegistro === tf.id
+                    ? "bg-surface-container-lowest text-primary shadow-2xs"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                {tf.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="flex items-center gap-2 w-full md:w-auto">
@@ -2239,6 +2265,11 @@ function PrestamosView({
 
                   {/* Micro-píldoras monocromáticas de stack / tech (como la referencia) */}
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    {l.tipo_registro === "venta_credito" && (
+                      <span className="tech-pill border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold">
+                        Venta a crédito
+                      </span>
+                    )}
                     <span className="tech-pill font-mono">{pctAmortizado}% amortizado</span>
                     <span className="tech-pill font-mono">Orig: {money(principal)}</span>
                     {l.cobra_interes ? (
@@ -2398,7 +2429,12 @@ function PrestamosView({
                   <div className="h-1.5 w-full bg-surface-container-high/60 rounded-full overflow-hidden flex">
                     <div className="h-full bg-primary rounded-full transition-all duration-300" style={{ width: `${pctAmortizado}%` }} />
                   </div>
-                  <div className="flex items-center gap-1 pt-0.5">
+                  <div className="flex items-center gap-1 pt-0.5 flex-wrap">
+                    {l.tipo_registro === "venta_credito" && (
+                      <span className="tech-pill border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold">
+                        Venta
+                      </span>
+                    )}
                     <span className="tech-pill font-mono">{pctAmortizado}%</span>
                     <span className="tech-pill font-mono">Orig: {money(principal)}</span>
                     {l.cobra_interes && <span className="tech-pill font-mono">{l.tasa_interes_mensual}%</span>}

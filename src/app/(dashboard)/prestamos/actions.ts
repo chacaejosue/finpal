@@ -22,15 +22,17 @@ export async function getPrestamos(espacioId: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return [];
 
-  const [{ data, error }, { data: pagos, error: pagosError }, { data: espacioData }] = await Promise.all([
-    supabase
-      .from("prestamos")
-      .select(`
+  const baseSelect = `
         id, nombre, monto_principal, monto_capital_pagado, cobra_interes,
         tasa_interes_mensual, fecha_inicio, dia_pago, estado, metodo_entrega, notas,
         archivado_en, created_at,
         contactos(id, nombre, telefono, email, notas)
-      `)
+      `;
+
+  const [prestamosRes, { data: pagos, error: pagosError }, { data: espacioData }] = await Promise.all([
+    supabase
+      .from("prestamos")
+      .select(`${baseSelect}, tipo_registro`)
       .eq("espacio_id", espacioId)
       .is("archivado_en", null)
       .order("created_at", { ascending: false })
@@ -47,6 +49,22 @@ export async function getPrestamos(espacioId: string) {
       .eq("id", espacioId)
       .maybeSingle(),
   ]);
+
+  let data = prestamosRes.data;
+  let error = prestamosRes.error;
+
+  // Fallback retrocompatible si aún no se ejecutó 9-ventas-credito.sql en Supabase
+  if (error && error.message?.includes("tipo_registro")) {
+    const fallbackRes = await supabase
+      .from("prestamos")
+      .select(baseSelect)
+      .eq("espacio_id", espacioId)
+      .is("archivado_en", null)
+      .order("created_at", { ascending: false })
+      .limit(QUOTAS.MAX_LOANS_PER_WORKSPACE);
+    data = fallbackRes.data as typeof data;
+    error = fallbackRes.error;
+  }
 
   if (error) throw new Error(error.message);
   if (pagosError) throw new Error(pagosError.message);
@@ -226,6 +244,10 @@ export async function getPrestamos(espacioId: string) {
 
     return {
       ...prestamo,
+      tipo_registro:
+        (prestamo as { tipo_registro?: string }).tipo_registro === "venta_credito"
+          ? ("venta_credito" as const)
+          : ("prestamo" as const),
       notas: decryptFieldSync(prestamo.notas),
       contactos: decryptedContactos,
       total_pagado: Number(prestamo.monto_capital_pagado),
@@ -259,6 +281,7 @@ export async function crearPrestamo(espacioId: string, formData: FormData) {
   const capitalAmortizadoPrevio = formData.get("capital_amortizado_previo") || "0";
 
   const parsed = prestamoSchema.safeParse({
+    tipo_registro: (formData.get("tipo_registro") as string) || "prestamo",
     contacto_id: (formData.get("contacto_id") as string) || undefined,
     contacto_nombre: (formData.get("contacto_nombre") as string) || undefined,
     nombre: (formData.get("nombre") as string) || undefined,
@@ -350,37 +373,67 @@ export async function crearPrestamo(espacioId: string, formData: FormData) {
     return { error: { _global: ["Selecciona un deudor o escribe su nombre"] } };
   }
 
+  const esVentaCredito = parsed.data.tipo_registro === "venta_credito";
   const nombrePrestamo =
-    parsed.data.nombre?.trim() || (nombreDeudor ? `Préstamo a ${nombreDeudor}` : "Préstamo");
+    parsed.data.nombre?.trim() ||
+    (esVentaCredito
+      ? nombreDeudor
+        ? `Venta a ${nombreDeudor}`
+        : "Venta a crédito"
+      : nombreDeudor
+      ? `Préstamo a ${nombreDeudor}`
+      : "Préstamo");
 
   const capitalAmortizadoVal = parsed.data.es_historico
     ? Math.min(parsed.data.monto_principal, parsed.data.capital_amortizado_previo)
     : 0;
   const estadoInicial = capitalAmortizadoVal >= parsed.data.monto_principal ? "pagado" : "activo";
 
-  const { data: prestamo, error: errPrestamo } = await supabase
+  const insertPayload = {
+    espacio_id: espacioId,
+    contacto_id: contactoId,
+    nombre: nombrePrestamo,
+    monto_principal: parsed.data.monto_principal,
+    monto_capital_pagado: capitalAmortizadoVal,
+    cobra_interes: parsed.data.cobra_interes,
+    tasa_interes_mensual: parsed.data.tasa_interes_mensual,
+    fecha_inicio: parsed.data.fecha_inicio,
+    dia_pago: parsed.data.dia_pago,
+    estado: estadoInicial,
+    metodo_entrega: parsed.data.metodo_entrega || null,
+    notas: encryptFieldSync(parsed.data.notas) || null,
+  };
+
+  let { data: prestamo, error: errPrestamo } = await supabase
     .from("prestamos")
-    .insert({
-      espacio_id: espacioId,
-      contacto_id: contactoId,
-      nombre: nombrePrestamo,
-      monto_principal: parsed.data.monto_principal,
-      monto_capital_pagado: capitalAmortizadoVal,
-      cobra_interes: parsed.data.cobra_interes,
-      tasa_interes_mensual: parsed.data.tasa_interes_mensual,
-      fecha_inicio: parsed.data.fecha_inicio,
-      dia_pago: parsed.data.dia_pago,
-      estado: estadoInicial,
-      metodo_entrega: parsed.data.metodo_entrega || null,
-      notas: encryptFieldSync(parsed.data.notas) || null,
-    })
+    .insert({ ...insertPayload, tipo_registro: parsed.data.tipo_registro })
     .select("id")
     .single();
 
-  if (errPrestamo || !prestamo) return { error: { _global: [errPrestamo?.message ?? "Error al crear el préstamo"] } };
+  if (errPrestamo && errPrestamo.message?.includes("tipo_registro")) {
+    if (esVentaCredito) {
+      return {
+        error: {
+          _global: [
+            "Falta ejecutar el script supabase/setup/9-ventas-credito.sql en Supabase para guardar ventas a crédito.",
+          ],
+        },
+      };
+    }
+    const fallbackInsert = await supabase
+      .from("prestamos")
+      .insert(insertPayload)
+      .select("id")
+      .single();
+    prestamo = fallbackInsert.data;
+    errPrestamo = fallbackInsert.error;
+  }
 
-  // Registrar desembolso en transacciones únicamente si no es histórico o si el usuario pide descontar
-  if (!parsed.data.es_historico || parsed.data.descontar_de_cuenta) {
+  if (errPrestamo || !prestamo) return { error: { _global: [errPrestamo?.message ?? "Error al crear el registro"] } };
+
+  // Registrar desembolso en transacciones únicamente si es préstamo de dinero (no venta a crédito)
+  // y no es histórico (o si el usuario pide descontar)
+  if (!esVentaCredito && (!parsed.data.es_historico || parsed.data.descontar_de_cuenta)) {
     if (parsed.data.cuenta_dinero_id) {
       await supabase.from("transacciones").insert({
         espacio_id: espacioId,
