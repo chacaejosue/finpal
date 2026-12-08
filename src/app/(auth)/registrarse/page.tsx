@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, Code2, Lock, Mail, ShieldCheck, Wallet, BadgePercent } from "lucide-react";
+import { ArrowLeft, ArrowRight, Code2, Lock, Mail, ShieldCheck } from "lucide-react";
 import { signUp } from "../actions";
 import { FinPalLogo } from "@/components/finpal-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -41,78 +41,17 @@ export default async function SignUpPage({ searchParams }: PageProps<"/registrar
         </div>
       </header>
 
-      {/* Área de contenido principal con tarjetas de igual tamaño perfectamente compactas */}
-      <main className="w-full max-w-full flex-1 flex flex-col items-center justify-center px-4 py-2 sm:py-4 relative z-10 min-h-0 overflow-x-hidden">
-        <div className="auth-page-enter relative w-full max-w-5xl mx-auto flex flex-col lg:flex-row items-stretch justify-center gap-6 my-auto">
-          {/* Vitrina de bienvenida y beneficios (Tarjeta 1) */}
-          <div className="auth-page-enter hidden lg:flex flex-col justify-between flex-1 max-w-md w-full select-none relative z-10 bg-surface-container-lowest border border-surface-container-high/70 p-5 sm:p-6 rounded-2xl shadow-xl">
-            <div>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-mono text-[10px] font-medium w-fit mb-2.5 shadow-2xs border border-surface-container-high/40">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                <span>FinPal · Registro gratuito</span>
-              </div>
-
-              <h2 className="font-heading text-xl sm:text-2xl font-extrabold text-on-surface tracking-tight mb-1.5 leading-tight">
-                Tu dinero, <span className="text-primary font-extrabold">centralizado y claro.</span>
-              </h2>
-
-              <p className="text-xs text-on-surface-variant leading-relaxed mb-4">
-                Crea tu cuenta en 30 segundos y reúne todas tus cuentas, préstamos y cobros en un solo lugar.
-              </p>
-
-              <div className="space-y-2.5">
-                <div className="flex items-start gap-3 p-2.5 rounded-xl bg-surface-container-low/60 border border-surface-container-high/40">
-                  <div className="w-7 h-7 rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0 mt-0.5">
-                    <Wallet className="w-3.5 h-3.5" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-xs text-on-surface">Cuentas y Billeteras</p>
-                    <p className="text-[11px] text-on-surface-variant leading-snug">Efectivo, bancos y transferencias con saldos actualizados.</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3 p-2.5 rounded-xl bg-surface-container-low/60 border border-surface-container-high/40">
-                  <div className="w-7 h-7 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 mt-0.5">
-                    <BadgePercent className="w-3.5 h-3.5" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-xs text-on-surface">Préstamos y Amortizaciones</p>
-                    <p className="text-[11px] text-on-surface-variant leading-snug">Intereses exactos, semáforo de puntualidad y recibos con folio.</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3 p-2.5 rounded-xl bg-surface-container-low/60 border border-surface-container-high/40">
-                  <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-xs text-on-surface">Privacidad en Servidor</p>
-                    <p className="text-[11px] text-on-surface-variant leading-snug">Cifrado AES-256 de contactos y aislamiento estricto por usuario.</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-surface-container-low flex items-center justify-between text-[11px] text-on-surface-variant">
-              <span className="flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
-                <Check className="w-3.5 h-3.5 stroke-[2.5]" /> Sin tarjeta requerida
-              </span>
-              <span className="font-mono font-semibold">100% Gratuito</span>
-            </div>
-          </div>
-
-          {/* Tarjeta de Formulario de Registro (Tarjeta 2) */}
-          <div className="auth-page-enter auth-page-enter-delayed flex flex-col justify-between flex-1 max-w-md w-full mx-auto lg:mx-0 relative z-10 bg-surface-container-lowest border border-surface-container-high/70 rounded-2xl shadow-xl p-5 sm:p-6">
+      {/* Área de contenido principal centrada y minimalista */}
+      <main className="w-full max-w-full flex-1 flex flex-col items-center justify-center px-4 py-4 sm:py-6 relative z-10 min-h-0 overflow-x-hidden">
+        <div className="auth-page-enter relative w-full max-w-sm mx-auto">
+          <div className="flex flex-col justify-between w-full relative z-10 bg-surface-container-lowest border border-surface-container-high/60 rounded-2xl shadow-lg p-6 sm:p-7">
             <div className="flex-1 flex flex-col justify-between">
-              <div className="mb-3.5">
-                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full badge-emerald text-[10px] font-bold mb-1.5">
-                  <span>Primer paso</span>
-                </div>
+              <div className="mb-4">
                 <h1 className="font-heading text-xl sm:text-2xl text-on-surface font-extrabold tracking-tight">
                   Crea tu cuenta
                 </h1>
-                <p className="text-xs text-on-surface-variant mt-0.5 leading-relaxed">
-                  Configura tu acceso para comenzar a organizar tu dinero.
+                <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">
+                  Organiza tus cuentas, ingresos, gastos y préstamos en segundos.
                 </p>
               </div>
 

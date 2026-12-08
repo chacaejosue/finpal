@@ -18,11 +18,14 @@ import {
   Users,
   Sparkles,
   AlertCircle,
+  ArrowLeftRight,
+  Layers,
+  Wallet,
 } from "lucide-react";
 import { FinPalLogo } from "@/components/finpal-logo";
 import { crearEspacio } from "./actions";
 import { signOut } from "@/app/(auth)/actions";
-import { useEspacio } from "@/lib/espacio-context";
+import { useEspacio, type TipoEspacio } from "@/lib/espacio-context";
 import { useDashboard } from "@/lib/dashboard-context";
 import { formatDateEs } from "@/lib/format-date";
 import {
@@ -42,8 +45,35 @@ type EspacioRow = {
   codigo_moneda: string;
   created_at: string;
   zona_horaria?: string;
+  tipo_espacio?: string;
   contactos: { count: number }[];
   prestamos: { count: number }[];
+  cuentas_dinero?: { count: number }[];
+  transacciones?: { count: number }[];
+};
+
+const TIPO_ESPACIO_META: Record<
+  TipoEspacio,
+  { label: string; shortLabel: string; desc: string; icon: typeof Wallet }
+> = {
+  personal: {
+    label: "Finanzas personales",
+    shortLabel: "Personal",
+    desc: "Sueldo, gastos, cuentas, ahorro y presupuesto mensual.",
+    icon: Wallet,
+  },
+  mixto: {
+    label: "Finanzas + Préstamos",
+    shortLabel: "Mixto",
+    desc: "Finanzas personales completas junto con tu cartera de préstamos.",
+    icon: Layers,
+  },
+  prestamos: {
+    label: "Cartera de préstamos",
+    shortLabel: "Préstamos",
+    desc: "Enfocado en deudores, cuotas, cobros e intereses.",
+    icon: HandCoins,
+  },
 };
 
 const ICONS = [WalletCards, HandCoins, Building2, ReceiptText];
@@ -149,11 +179,20 @@ export default function EspaciosClient({
 
   const avatarLetters = userEmail ? userEmail.slice(0, 2).toUpperCase() : "FP";
   const [enteringEspacioId, setEnteringEspacioId] = useState<string | null>(null);
+  const [selectedTipoEspacio, setSelectedTipoEspacio] = useState<TipoEspacio>("personal");
 
-  function handleSelectEspacio(id: string, nombre: string, zona?: string, moneda?: string) {
+  function handleSelectEspacio(
+    id: string,
+    nombre: string,
+    zona?: string,
+    moneda?: string,
+    tipo?: string,
+  ) {
     if (enteringEspacioId) return;
     setEnteringEspacioId(id);
-    setEspacio(id, nombre, zona, moneda);
+    const validTipo: TipoEspacio =
+      tipo === "personal" || tipo === "prestamos" || tipo === "mixto" ? tipo : "mixto";
+    setEspacio(id, nombre, zona, moneda, validTipo);
     router.push("/inicio");
   }
 
@@ -176,7 +215,7 @@ export default function EspaciosClient({
   }
 
   return (
-    <div className="h-screen max-h-screen w-full flex flex-col justify-between overflow-y-auto sm:overflow-hidden select-none relative bg-surface text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+    <div className="min-h-screen w-full flex flex-col justify-between overflow-x-hidden select-none relative bg-surface text-on-surface antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
       {/* Destellos ambientales suaves de fondo */}
       <div className="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
         <div className="absolute top-1/4 left-1/2 -translate-x-[450px] w-96 h-96 bg-primary/10 dark:bg-primary/8 rounded-full blur-[110px]" />
@@ -234,8 +273,8 @@ export default function EspaciosClient({
         </div>
       </header>
 
-      {/* ─── Main Content (Laptop/Desktop Centered View sin scroll vertical) ─── */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-3 sm:py-5 flex flex-col items-center justify-center overflow-hidden">
+      {/* ─── Main Content ─── */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 flex flex-col items-center justify-center">
         {/* Centered Hero Section */}
         <motion.div
           initial={{ opacity: 0, y: 8 }}
@@ -251,7 +290,7 @@ export default function EspaciosClient({
             Selecciona tu espacio de trabajo
           </h1>
           <p className="text-xs text-on-surface-variant mt-1 leading-relaxed max-w-md mx-auto">
-            Cada espacio mantiene préstamos, cobros, contactos y cuentas completamente aislados.
+            Cada espacio mantiene tus cuentas, movimientos, presupuestos y préstamos completamente aislados.
           </p>
         </motion.div>
 
@@ -265,9 +304,18 @@ export default function EspaciosClient({
         {/* Centered Workspaces Container */}
         <div className="w-full flex flex-wrap items-stretch justify-center gap-3.5 sm:gap-5 max-w-5xl px-2">
           {espacios.map((espacio, i) => {
-            const IconComponent = ICONS[i % ICONS.length];
+            const tipoKey: TipoEspacio =
+              espacio.tipo_espacio === "personal" ||
+              espacio.tipo_espacio === "prestamos" ||
+              espacio.tipo_espacio === "mixto"
+                ? espacio.tipo_espacio
+                : "mixto";
+            const tipoMeta = TIPO_ESPACIO_META[tipoKey];
+            const IconComponent = tipoKey === "personal" ? Wallet : tipoKey === "prestamos" ? HandCoins : ICONS[i % ICONS.length];
             const prestamosCount = espacio.prestamos?.[0]?.count ?? 0;
             const contactosCount = espacio.contactos?.[0]?.count ?? 0;
+            const cuentasCount = espacio.cuentas_dinero?.[0]?.count ?? 0;
+            const movimientosCount = espacio.transacciones?.[0]?.count ?? 0;
             const isEntering = enteringEspacioId === espacio.id;
 
             return (
@@ -276,19 +324,27 @@ export default function EspaciosClient({
                 initial={{ opacity: 0, y: 10, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ duration: 0.22, delay: Math.min(i * 0.04, 0.2) }}
-                onClick={() => handleSelectEspacio(espacio.id, espacio.nombre, espacio.zona_horaria, espacio.codigo_moneda)}
+                onClick={() =>
+                  handleSelectEspacio(
+                    espacio.id,
+                    espacio.nombre,
+                    espacio.zona_horaria,
+                    espacio.codigo_moneda,
+                    tipoKey,
+                  )
+                }
                 className={`group bg-surface-container-lowest/90 dark:bg-surface-container-low/40 backdrop-blur-xs rounded-2xl border border-surface-container-high/70 hover:border-primary/60 shadow-2xs hover:shadow-lg dark:hover:shadow-primary/5 transition-all duration-200 p-4 sm:p-5 flex flex-col justify-between cursor-pointer text-left relative overflow-hidden w-full max-w-[320px] sm:w-[290px] lg:w-[310px] h-[175px] active:scale-[0.98] select-text ${
                   isEntering ? "ring-2 ring-primary ring-offset-2 scale-[0.98] opacity-90 shadow-md" : ""
                 }`}
               >
-                {/* Superior: Ícono Acorde a Acento + Etiqueta Moneda */}
+                {/* Superior: Ícono + Enfoque/Moneda */}
                 <div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 bg-primary/10 border border-primary/20 text-primary group-hover:bg-primary group-hover:text-white shadow-2xs group-hover:scale-105">
                       <IconComponent className="w-4 h-4" />
                     </div>
-                    <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-surface-container/70 text-on-surface-variant border border-surface-container-high/60 shadow-2xs">
-                      {espacio.codigo_moneda}
+                    <span className="font-mono text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-surface-container/70 text-on-surface-variant border border-surface-container-high/60">
+                      {tipoMeta.shortLabel} · {espacio.codigo_moneda}
                     </span>
                   </div>
 
@@ -296,18 +352,12 @@ export default function EspaciosClient({
                     {espacio.nombre}
                   </h2>
 
-                  {/* Pastillas Tech Monospace estilo tarjeta moderna */}
-                  <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] px-2 py-0.5 rounded-md bg-surface-container/60 dark:bg-surface-container/40 border border-surface-container-high/50 text-on-surface-variant">
-                      <HandCoins className="w-3 h-3 text-primary shrink-0" />
-                      <span>{prestamosCount} préstamo{prestamosCount !== 1 ? "s" : ""}</span>
-                    </span>
-
-                    <span className="inline-flex items-center gap-1 font-mono text-[11px] px-2 py-0.5 rounded-md bg-surface-container/60 dark:bg-surface-container/40 border border-surface-container-high/50 text-on-surface-variant">
-                      <Users className="w-3 h-3 text-on-surface-variant shrink-0" />
-                      <span>{contactosCount} contacto{contactosCount !== 1 ? "s" : ""}</span>
-                    </span>
-                  </div>
+                  {/* Resumen compacto en una sola línea */}
+                  <p className="font-mono text-[11px] text-on-surface-variant mt-1.5 truncate">
+                    {cuentasCount} cuenta{cuentasCount !== 1 ? "s" : ""} · {movimientosCount} mov.
+                    {(tipoKey !== "personal" || prestamosCount > 0) &&
+                      ` · ${prestamosCount} préstamo${prestamosCount !== 1 ? "s" : ""}`}
+                  </p>
                 </div>
 
                 {/* Pie de tarjeta y acción */}
@@ -349,7 +399,7 @@ export default function EspaciosClient({
               Crear nuevo espacio
             </h3>
             <p className="text-[11px] text-on-surface-variant mt-1 max-w-[210px] leading-snug line-clamp-2">
-              Separa otra cartera de préstamos o finanzas independientes.
+              Separa tus finanzas personales, un negocio o una cartera de préstamos.
             </p>
           </motion.button>
         </div>
@@ -371,18 +421,27 @@ export default function EspaciosClient({
       </main>
 
       {/* ─── Modal Crear Espacio ───────────────────────────────────────── */}
-      {showModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-fade-in select-none"
-          onPointerDown={handlePointerDown}
-          onClick={handleBackdropClick}
-        >
-          <div
-            className={`bg-surface-container-lowest rounded-2xl border border-surface-container-high/80 shadow-2xl w-full max-w-md p-6 relative text-on-surface select-text ${
-              modalShake ? "animate-modal-shake" : ""
-            }`}
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {showModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 select-none"
+            onPointerDown={handlePointerDown}
+            onClick={handleBackdropClick}
           >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className={`bg-surface-container-lowest rounded-2xl border border-surface-container-high/80 shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 sm:p-6 relative text-on-surface select-text ${
+                modalShake ? "animate-modal-shake" : ""
+              }`}
+              onClick={(e) => e.stopPropagation()}
+            >
             {/* Aviso flotante sutil al hacer clic fuera mientras se edita */}
             <AnimatePresence>
               {showProtectedNotice && (
@@ -411,8 +470,8 @@ export default function EspaciosClient({
             <h2 className="font-heading text-xl font-bold text-on-surface mb-1">
               Nuevo espacio
             </h2>
-            <p className="text-xs text-on-surface-variant mb-5">
-              Crea un espacio separado para tus préstamos personales, negocio o familia.
+            <p className="text-xs text-on-surface-variant mb-4">
+              Elige el enfoque del espacio. Podrás cambiarlo más adelante en Configuración.
             </p>
 
             <form
@@ -421,6 +480,48 @@ export default function EspaciosClient({
               onInput={() => setIsFormDirty(true)}
               className="space-y-4"
             >
+              <input type="hidden" name="tipoEspacio" value={selectedTipoEspacio} />
+
+              <div>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">
+                  Enfoque del espacio *
+                </label>
+                <div className="grid grid-cols-1 gap-2">
+                  {(["personal", "mixto", "prestamos"] as TipoEspacio[]).map((tipoKey) => {
+                    const meta = TIPO_ESPACIO_META[tipoKey];
+                    const Icon = meta.icon;
+                    const active = selectedTipoEspacio === tipoKey;
+                    return (
+                      <button
+                        key={tipoKey}
+                        type="button"
+                        onClick={() => {
+                          setSelectedTipoEspacio(tipoKey);
+                          setIsFormDirty(true);
+                        }}
+                        className={`flex items-start gap-3 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          active
+                            ? "bg-primary/10 border-primary text-on-surface shadow-2xs"
+                            : "bg-surface-container-low/60 border-surface-container-high/70 text-on-surface-variant hover:border-primary/40"
+                        }`}
+                      >
+                        <div
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                            active ? "bg-primary text-white" : "bg-surface-container text-on-surface-variant"
+                          }`}
+                        >
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-on-surface">{meta.label}</div>
+                          <div className="text-[11px] text-on-surface-variant leading-snug">{meta.desc}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-on-surface mb-1.5">
                   Nombre del espacio *
@@ -429,7 +530,13 @@ export default function EspaciosClient({
                   type="text"
                   name="name"
                   required
-                  placeholder="Ej. Negocio, Préstamos personales, Familia..."
+                  placeholder={
+                    selectedTipoEspacio === "personal"
+                      ? "Ej. Mis finanzas, Hogar, Sueldo..."
+                      : selectedTipoEspacio === "prestamos"
+                      ? "Ej. Cartera personal, Préstamos..."
+                      : "Ej. Negocio, Finanzas completas..."
+                  }
                   className="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-surface-container-high/80 text-base sm:text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
                 {fieldErrors.name && (
@@ -437,7 +544,7 @@ export default function EspaciosClient({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-on-surface mb-1.5">
                     Moneda
@@ -496,9 +603,10 @@ export default function EspaciosClient({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Diálogo nativo del sistema para confirmar descarte */}
       <ConfirmDialog

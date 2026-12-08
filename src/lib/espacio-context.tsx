@@ -12,14 +12,18 @@ export function setActiveCurrencyCode(moneda: string) {
   currentGlobalCurrency = (moneda || "BOB").toUpperCase();
 }
 
+export type TipoEspacio = "personal" | "prestamos" | "mixto";
+
 interface EspacioContextValue {
   espacioId: string | null;
   espacioNombre: string;
   zonaHoraria: string;
   codigoMoneda: string;
-  setEspacio: (id: string, nombre: string, zonaHoraria?: string, codigoMoneda?: string) => void;
+  tipoEspacio: TipoEspacio;
+  setEspacio: (id: string, nombre: string, zonaHoraria?: string, codigoMoneda?: string, tipoEspacio?: TipoEspacio) => void;
   setZonaHoraria: (zona: string) => void;
   setCodigoMoneda: (moneda: string) => void;
+  setTipoEspacio: (tipo: TipoEspacio) => void;
 }
 
 const EspacioContext = createContext<EspacioContextValue>({
@@ -27,9 +31,11 @@ const EspacioContext = createContext<EspacioContextValue>({
   espacioNombre: "",
   zonaHoraria: "America/La_Paz",
   codigoMoneda: "BOB",
+  tipoEspacio: "mixto",
   setEspacio: () => {},
   setZonaHoraria: () => {},
   setCodigoMoneda: () => {},
+  setTipoEspacio: () => {},
 });
 
 const STORAGE_KEY = "finpal-espacio-activo";
@@ -39,6 +45,7 @@ export function EspacioProvider({ children }: { children: ReactNode }) {
   const [espacioNombre, setEspacioNombre] = useState("");
   const [zonaHoraria, setZonaHorariaState] = useState("America/La_Paz");
   const [codigoMoneda, setCodigoMonedaState] = useState("BOB");
+  const [tipoEspacio, setTipoEspacioState] = useState<TipoEspacio>("mixto");
 
   // Rehidratar desde localStorage al montar el componente
   useEffect(() => {
@@ -46,13 +53,22 @@ export function EspacioProvider({ children }: { children: ReactNode }) {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
-          const { id, nombre, zonaHoraria: savedZona, codigoMoneda: savedMoneda } = JSON.parse(saved);
+          const {
+            id,
+            nombre,
+            zonaHoraria: savedZona,
+            codigoMoneda: savedMoneda,
+            tipoEspacio: savedTipo,
+          } = JSON.parse(saved);
           setEspacioId(id);
           setEspacioNombre(nombre);
           if (savedZona) setZonaHorariaState(savedZona);
           if (savedMoneda) {
             setCodigoMonedaState(savedMoneda);
             setActiveCurrencyCode(savedMoneda);
+          }
+          if (savedTipo === "personal" || savedTipo === "prestamos" || savedTipo === "mixto") {
+            setTipoEspacioState(savedTipo);
           }
         }
       } catch {
@@ -61,18 +77,33 @@ export function EspacioProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  function setEspacio(id: string, nombre: string, zona?: string, moneda?: string) {
+  function setEspacio(
+    id: string,
+    nombre: string,
+    zona?: string,
+    moneda?: string,
+    tipo?: TipoEspacio,
+  ) {
     const finalZona = zona || zonaHoraria || "America/La_Paz";
     const finalMoneda = (moneda || codigoMoneda || "BOB").toUpperCase();
+    const finalTipo: TipoEspacio =
+      tipo === "personal" || tipo === "prestamos" || tipo === "mixto" ? tipo : tipoEspacio || "mixto";
     setEspacioId(id);
     setEspacioNombre(nombre);
     setZonaHorariaState(finalZona);
     setCodigoMonedaState(finalMoneda);
+    setTipoEspacioState(finalTipo);
     setActiveCurrencyCode(finalMoneda);
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ id, nombre, zonaHoraria: finalZona, codigoMoneda: finalMoneda }),
+        JSON.stringify({
+          id,
+          nombre,
+          zonaHoraria: finalZona,
+          codigoMoneda: finalMoneda,
+          tipoEspacio: finalTipo,
+        }),
       );
     } catch {}
   }
@@ -103,6 +134,18 @@ export function EspacioProvider({ children }: { children: ReactNode }) {
     } catch {}
   }
 
+  function setTipoEspacio(tipo: TipoEspacio) {
+    setTipoEspacioState(tipo);
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        parsed.tipoEspacio = tipo;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      }
+    } catch {}
+  }
+
   return (
     <EspacioContext.Provider
       value={{
@@ -110,9 +153,11 @@ export function EspacioProvider({ children }: { children: ReactNode }) {
         espacioNombre,
         zonaHoraria,
         codigoMoneda,
+        tipoEspacio,
         setEspacio,
         setZonaHoraria,
         setCodigoMoneda,
+        setTipoEspacio,
       }}
     >
       {children}

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Code2, ShieldCheck } from "lucide-react";
 import { signIn } from "../actions";
-import { AuthShowcase } from "@/components/auth-showcase";
 import { LoginForm } from "@/components/login-form";
 import { FinPalLogo } from "@/components/finpal-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -42,14 +41,10 @@ export default async function SignInPage({ searchParams }: PageProps<"/iniciar-s
         </div>
       </header>
 
-      {/* Área de contenido principal con tarjetas de igual tamaño */}
-      <main className="w-full max-w-full flex-1 flex flex-col items-center justify-center px-4 py-3 sm:py-6 relative z-10 min-h-0 overflow-x-hidden">
-        <div className="auth-page-enter relative w-full max-w-5xl mx-auto flex flex-col lg:flex-row items-stretch justify-center gap-6 my-auto">
-          {/* Vitrina interactiva de marca (Tarjeta 1) */}
-          <AuthShowcase />
-
-          {/* Tarjeta de autenticación (Tarjeta 2 - Hermana directa en items-stretch) */}
-          <div className="auth-page-enter auth-page-enter-delayed flex flex-col justify-between flex-1 max-w-md w-full mx-auto lg:mx-0 relative z-10 bg-surface-container-lowest border border-surface-container-high/70 rounded-2xl shadow-xl p-5 sm:p-6">
+      {/* Área de contenido principal centrada y minimalista */}
+      <main className="w-full max-w-full flex-1 flex flex-col items-center justify-center px-4 py-4 sm:py-8 relative z-10 min-h-0 overflow-x-hidden">
+        <div className="auth-page-enter relative w-full max-w-sm mx-auto">
+          <div className="flex flex-col justify-between w-full relative z-10 bg-surface-container-lowest border border-surface-container-high/60 rounded-2xl shadow-lg p-6 sm:p-7">
             {/* Encabezado y Formulario */}
             <div className="flex-1 flex flex-col">
               <div className="mb-4">
