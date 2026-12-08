@@ -95,6 +95,7 @@ export interface ModalPresetOptions {
   diaPago?: number;
   nombre?: string;
   fechaEsperada?: string;
+  movementType?: "ingreso" | "gasto" | "transferencia" | "ajuste";
 }
 
 interface DashboardContextValue {

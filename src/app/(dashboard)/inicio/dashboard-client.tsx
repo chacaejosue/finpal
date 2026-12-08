@@ -64,9 +64,10 @@ import {
 import { fixSpanishEncoding } from "@/lib/clean-text";
 import { ContactAvatar } from "@/components/contact-avatar";
 import { BudgetRuleWidget } from "@/components/budget-rule-widget";
-import { useEspacio } from "@/lib/espacio-context";
+import { RecurrentesSection } from "@/components/recurrentes-section";
+import { useEspacio, type TipoEspacio } from "@/lib/espacio-context";
 import { actualizarEstadoPrestamo, anularPrestamo } from "@/app/(dashboard)/prestamos/actions";
-import { formatDateEs, formatMonthYear } from "@/lib/format-date";
+import { formatDateEs, formatMonthYear, getLocalDateString } from "@/lib/format-date";
 import { ReportesBiDashboard } from "@/features/reportes/reportes-bi-dashboard";
 import { SlideToConfirm, DashboardRouteSkeleton } from "@/components/dashboard-shell";
 import {
@@ -80,6 +81,7 @@ import {
   actualizarZonaHorariaEspacio,
   actualizarMonedaEspacio,
   actualizarNombreEspacio,
+  actualizarTipoEspacio,
 } from "@/app/(dashboard)/espacios/actions";
 import { eliminarMiCuentaDefinitivamente } from "@/app/(dashboard)/configuracion/actions";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -730,11 +732,15 @@ function DashboardView({
   prestamos: Prestamo[];
   movimientos: Movimiento[];
   totals: ReturnType<typeof Object.assign>;
-  openModal: (m: "loan" | "payment", preset?: { loanId?: string; contactId?: string }) => void;
+  openModal: (
+    m: "loan" | "payment" | "movement",
+    preset?: { loanId?: string; contactId?: string; movementType?: "ingreso" | "gasto" | "transferencia" | "ajuste" },
+  ) => void;
   onOpenSimulador: () => void;
   onOpenKardex: (loanId: string) => void;
   onVerNota: (titulo: string, subtitulo?: string, texto?: string | null) => void;
 }) {
+  const { tipoEspacio, zonaHoraria } = useEspacio();
   const [widgets, setWidgets] = useState<WidgetItem[]>(() => {
     try {
       const saved = localStorage.getItem("finpal_dashboard_widgets_v1");
@@ -762,6 +768,23 @@ function DashboardView({
   const prestamosToShow = upcoming.length > 0 ? upcoming : prestamos.slice(0, 6);
   const visibleWidgets = widgets.filter((w) => w.visible);
 
+  const currentMonthPrefix = getLocalDateString(new Date(), zonaHoraria).slice(0, 7);
+  const { ingresosMes, gastosMes, balanceMes } = useMemo(() => {
+    let ingresos = 0;
+    let gastos = 0;
+    for (const m of movimientos) {
+      if (!m.ocurrido_en?.startsWith(currentMonthPrefix)) continue;
+      const amt = Number(m.monto || 0);
+      if (m.tipo === "ingreso") ingresos += amt;
+      else if (m.tipo === "gasto") gastos += amt;
+    }
+    return {
+      ingresosMes: ingresos,
+      gastosMes: gastos,
+      balanceMes: ingresos - gastos,
+    };
+  }, [movimientos, currentMonthPrefix]);
+
   return (
     <div className="space-y-6">
       {/* Cabecera del Dashboard */}
@@ -769,51 +792,78 @@ function DashboardView({
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24 }}
-        className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-surface-container-high/60"
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-surface-container-high/50"
       >
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-on-surface-variant mb-1">
-            <span className="inline-flex items-center gap-1.5 text-primary bg-secondary-container/40 px-2.5 py-0.5 rounded-full border border-primary/10">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary" /> Panel de control financiero
-            </span>
-          </div>
-          <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-on-surface tracking-tight">Panel de control</h1>
-          <p className="text-xs sm:text-sm text-on-surface-variant mt-1">Resumen en vivo de tu liquidez, cartera y cobros programados.</p>
+          <h1 className="font-heading text-xl sm:text-2xl font-extrabold text-on-surface tracking-tight">Panel de control</h1>
+          <p className="text-xs text-on-surface-variant mt-0.5">
+            {tipoEspacio === "personal"
+              ? "Cuentas, ingresos, gastos y flujo del mes."
+              : tipoEspacio === "prestamos"
+              ? "Liquidez, cartera y cobros programados."
+              : "Finanzas personales, liquidez y préstamos."}
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={onOpenSimulador}
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface font-semibold text-xs transition-all shadow-2xs cursor-pointer"
-            title="Simular préstamo e intereses antes de otorgarlo"
-          >
-            <Calculator className="w-4 h-4 text-primary" />
-            <span>Simulador</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          {tipoEspacio !== "prestamos" && (
+            <>
+              <button
+                className="flex-1 min-w-[calc(50%-0.25rem)] sm:min-w-0 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-all cursor-pointer"
+                type="button"
+                onClick={() => openModal("movement", { movementType: "ingreso" })}
+              >
+                <ArrowDownLeft className="w-3.5 h-3.5" />
+                <span>Ingreso</span>
+              </button>
+              <button
+                className="flex-1 min-w-[calc(50%-0.25rem)] sm:min-w-0 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 font-semibold text-xs transition-all cursor-pointer"
+                type="button"
+                onClick={() => openModal("movement", { movementType: "gasto" })}
+              >
+                <ArrowUpRight className="w-3.5 h-3.5" />
+                <span>Gasto</span>
+              </button>
+            </>
+          )}
+          {tipoEspacio !== "personal" && (
+            <>
+              <button
+                className="flex-1 min-w-[calc(50%-0.25rem)] sm:min-w-0 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-surface-container-high/70 bg-surface-container-lowest hover:bg-surface-container text-on-surface font-semibold text-xs transition-all cursor-pointer"
+                type="button"
+                onClick={() => openModal("payment")}
+              >
+                <ReceiptText className="w-3.5 h-3.5 text-primary" />
+                <span>Cobro</span>
+              </button>
+              <button
+                className="flex-1 min-w-[calc(50%-0.25rem)] sm:min-w-0 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs transition-all cursor-pointer"
+                type="button"
+                onClick={() => openModal("loan")}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Préstamo</span>
+              </button>
+            </>
+          )}
+          {tipoEspacio !== "personal" && (
+            <button
+              type="button"
+              onClick={onOpenSimulador}
+              className="p-2 rounded-xl border border-surface-container-high/70 bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-primary transition-all cursor-pointer"
+              title="Simulador de préstamo"
+              aria-label="Simulador de préstamo"
+            >
+              <Calculator className="w-4 h-4" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setModalPersonalizar(true)}
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface font-semibold text-xs transition-all shadow-2xs cursor-pointer"
-            title="Personalizar tarjetas que se muestran en el panel"
+            className="p-2 rounded-xl border border-surface-container-high/70 bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-primary transition-all cursor-pointer"
+            title="Personalizar panel"
+            aria-label="Personalizar panel"
           >
-            <Sliders className="w-4 h-4 text-primary" />
-            <span>Personalizar panel</span>
-          </button>
-          <button
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl border border-surface-container-high/80 bg-surface-container-lowest hover:bg-surface-container text-on-surface font-semibold text-xs transition-all shadow-2xs cursor-pointer"
-            type="button"
-            onClick={() => openModal("payment")}
-          >
-            <ReceiptText className="w-4 h-4 text-primary" />
-            <span>Registrar cobro</span>
-          </button>
-          <button
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-xs transition-all shadow-xs cursor-pointer"
-            type="button"
-            onClick={() => openModal("loan")}
-          >
-            <Plus className="w-4 h-4" />
-            <span>Nuevo préstamo</span>
+            <Sliders className="w-4 h-4" />
           </button>
         </div>
       </motion.div>
@@ -843,38 +893,103 @@ function DashboardView({
         /* Renderizado dinámico de widgets */
         widgets.filter((w) => w.visible).map((w) => {
           if (w.id === "kpis") {
+            const kpiCards =
+              tipoEspacio === "personal"
+                ? [
+                    {
+                      label: "Total en cuentas",
+                      value: totals.available,
+                      icon: WalletCards,
+                      colorClass: "kpi-icon-emerald",
+                      sub: "Liquidez disponible",
+                    },
+                    {
+                      label: "Ingresos del mes",
+                      value: ingresosMes,
+                      icon: ArrowDownLeft,
+                      colorClass: "kpi-icon-teal",
+                      sub: "Entradas registradas",
+                    },
+                    {
+                      label: "Gastos del mes",
+                      value: gastosMes,
+                      icon: ArrowUpRight,
+                      colorClass: "kpi-icon-amber",
+                      sub: ingresosMes > 0 ? `${Math.round((gastosMes / ingresosMes) * 100)}% de tus ingresos` : "Salidas del mes",
+                    },
+                    {
+                      label: "Balance del mes",
+                      value: balanceMes,
+                      icon: Scale,
+                      colorClass: "kpi-icon-blue",
+                      sub: balanceMes >= 0 ? "Superávit / Ahorro neto" : "Déficit del mes",
+                    },
+                  ]
+                : tipoEspacio === "mixto"
+                ? [
+                    {
+                      label: "Total en cuentas",
+                      value: totals.available,
+                      icon: WalletCards,
+                      colorClass: "kpi-icon-emerald",
+                      sub: "Liquidez disponible",
+                    },
+                    {
+                      label: "Ingresos del mes",
+                      value: ingresosMes,
+                      icon: ArrowDownLeft,
+                      colorClass: "kpi-icon-teal",
+                      sub: `Balance mes: ${money(balanceMes)}`,
+                    },
+                    {
+                      label: "Gastos del mes",
+                      value: gastosMes,
+                      icon: ArrowUpRight,
+                      colorClass: "kpi-icon-blue",
+                      sub: ingresosMes > 0 ? `${Math.round((gastosMes / ingresosMes) * 100)}% de tus ingresos` : "Salidas del mes",
+                    },
+                    {
+                      label: "Por cobrar",
+                      value: totals.pending,
+                      icon: HandCoins,
+                      colorClass: "kpi-icon-amber",
+                      sub: `${totals.activeLoansCount} ${totals.activeLoansCount === 1 ? "activo" : "activos"} · ${money(totals.interestPaid ?? 0)} int.`,
+                    },
+                  ]
+                : [
+                    {
+                      label: "Total en cuentas",
+                      value: totals.available,
+                      icon: WalletCards,
+                      colorClass: "kpi-icon-emerald",
+                      sub: "Liquidez disponible",
+                    },
+                    {
+                      label: "Por cobrar",
+                      value: totals.pending,
+                      icon: HandCoins,
+                      colorClass: "kpi-icon-amber",
+                      sub: `${totals.activeLoansCount} ${totals.activeLoansCount === 1 ? "préstamo activo" : "préstamos activos"}`,
+                    },
+                    {
+                      label: "Ya cobrado",
+                      value: totals.collected,
+                      icon: BadgeCheck,
+                      colorClass: "kpi-icon-teal",
+                      sub: `${totals.paidLoansCount} saldado${totals.paidLoansCount !== 1 ? "s" : ""}`,
+                    },
+                    {
+                      label: "Interés cobrado",
+                      value: totals.interestPaid,
+                      icon: Percent,
+                      colorClass: "kpi-icon-blue",
+                      sub: "Rendimiento acumulado",
+                    },
+                  ];
+
             return (
               <div key={w.id} className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-                {[
-                  {
-                    label: "Total en cuentas",
-                    value: totals.available,
-                    icon: WalletCards,
-                    colorClass: "kpi-icon-emerald",
-                    sub: "Liquidez disponible",
-                  },
-                  {
-                    label: "Por cobrar",
-                    value: totals.pending,
-                    icon: HandCoins,
-                    colorClass: "kpi-icon-amber",
-                    sub: `${totals.activeLoansCount} ${totals.activeLoansCount === 1 ? 'préstamo activo' : 'préstamos activos'}`,
-                  },
-                  {
-                    label: "Ya cobrado",
-                    value: totals.collected,
-                    icon: BadgeCheck,
-                    colorClass: "kpi-icon-teal",
-                    sub: `${totals.paidLoansCount} saldado${totals.paidLoansCount !== 1 ? 's' : ''}`,
-                  },
-                  {
-                    label: "Interés cobrado",
-                    value: totals.interestPaid,
-                    icon: Percent,
-                    colorClass: "kpi-icon-blue",
-                    sub: "Rendimiento acumulado",
-                  },
-                ].map((kpi, i) => {
+                {kpiCards.map((kpi, i) => {
                   const Ic = kpi.icon;
                   return (
                     <motion.div
@@ -912,11 +1027,15 @@ function DashboardView({
               <BudgetRuleWidget
                 key={w.id}
                 movimientos={movimientos}
+                compact
               />
             );
           }
 
           if (w.id === "prestamos") {
+            if (tipoEspacio === "personal" && prestamos.length === 0) {
+              return null;
+            }
             return (
               <div key={w.id} className="bg-surface-container-lowest border border-surface-container-high/70 rounded-2xl p-4 sm:p-6 shadow-2xs space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-surface-container-low">
@@ -4397,6 +4516,9 @@ function MovimientosView({
         </div>
       </motion.div>
 
+      {/* Ingresos y gastos fijos / recurrentes */}
+      <RecurrentesSection espacioId={espacioId} onExecuted={loadData} />
+
       {/* Barra de Filtros, Búsqueda y Conmutador */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
@@ -4883,6 +5005,7 @@ function ConfiguracionView({
   setCodigoMoneda: (moneda: string) => void;
   setSuccessNotice: (msg: string | null) => void;
 }) {
+  const { tipoEspacio, setTipoEspacio } = useEspacio();
   const [color, setColor] = useState(preferencias.colorAcento);
   const [tasa, setTasa] = useState(preferencias.tasaInteresPredeterminada);
   const [zona, setZona] = useState(zonaHoraria || "America/La_Paz");
@@ -4892,6 +5015,7 @@ function ConfiguracionView({
   const [guardandoZona, setGuardandoZona] = useState(false);
   const [guardandoMoneda, setGuardandoMoneda] = useState(false);
   const [guardandoNombre, setGuardandoNombre] = useState(false);
+  const [guardandoTipoEspacio, setGuardandoTipoEspacio] = useState(false);
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [mostrarModalEliminarCuenta, setMostrarModalEliminarCuenta] = useState(false);
   const [textoConfirmarEliminar, setTextoConfirmarEliminar] = useState("");
@@ -4938,6 +5062,19 @@ function ConfiguracionView({
     if (!res.error) {
       setEspacioNombre(nombreEspacioLocal.trim());
       setSuccessNotice("¡Nombre del espacio actualizado!");
+    }
+  }
+
+  async function guardarTipoDelEspacio(nuevoTipo: TipoEspacio) {
+    setTipoEspacio(nuevoTipo);
+    if (!espacioId) return;
+    setGuardandoTipoEspacio(true);
+    const res = await actualizarTipoEspacio(espacioId, nuevoTipo);
+    setGuardandoTipoEspacio(false);
+    if (res.error) {
+      setSuccessNotice(res.error);
+    } else {
+      setSuccessNotice("¡Enfoque del espacio actualizado!");
     }
   }
 
@@ -5010,6 +5147,21 @@ function ConfiguracionView({
                       {tz.label}
                     </option>
                   ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-on-surface mb-1.5">
+                  Enfoque del espacio
+                </label>
+                <select
+                  value={tipoEspacio}
+                  onChange={(e) => guardarTipoDelEspacio(e.target.value as TipoEspacio)}
+                  disabled={guardandoTipoEspacio}
+                  className="w-full h-11 pl-3.5 pr-10 rounded-xl bg-surface-container-low border border-surface-container-high/80 text-sm font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer disabled:opacity-50"
+                >
+                  <option value="personal">Finanzas personales (sueldo, gastos, ahorro)</option>
+                  <option value="mixto">Mixto (finanzas personales + préstamos)</option>
+                  <option value="prestamos">Cartera de préstamos (deudores, cuotas e intereses)</option>
                 </select>
               </div>
               <div className="flex items-center gap-2 text-[11px] text-on-surface-variant">

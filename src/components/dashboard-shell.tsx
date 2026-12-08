@@ -47,7 +47,7 @@ import {
   CheckCircle2,
   Search,
 } from "lucide-react";
-import { useEspacio } from "@/lib/espacio-context";
+import { useEspacio, type TipoEspacio } from "@/lib/espacio-context";
 import {
   useDashboard,
   money,
@@ -102,10 +102,16 @@ export function DashboardShell({
 }: {
   children: ReactNode;
   userEmail: string;
-  espaciosDisponibles?: { id: string; nombre: string; zona_horaria?: string; codigo_moneda?: string }[];
+  espaciosDisponibles?: {
+    id: string;
+    nombre: string;
+    zona_horaria?: string;
+    codigo_moneda?: string;
+    tipo_espacio?: TipoEspacio;
+  }[];
 }) {
   const pathname = usePathname();
-  const { espacioId, espacioNombre, codigoMoneda, setEspacio, setCodigoMoneda } = useEspacio();
+  const { espacioId, espacioNombre, codigoMoneda, tipoEspacio, setEspacio, setCodigoMoneda, setTipoEspacio } = useEspacio();
   const {
     contactos,
     cuentas,
@@ -145,14 +151,38 @@ export function DashboardShell({
   const workspaceDropdownMobileRef = useRef<HTMLDivElement>(null);
   const alertsDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Sincronizar moneda del espacio activo desde la lista de espacios disponibles
+  // Sincronizar moneda y tipo de espacio activo desde la lista de espacios disponibles
   useEffect(() => {
     if (!espacioId || !espaciosDisponibles.length) return;
     const found = espaciosDisponibles.find((e) => e.id === espacioId);
     if (found?.codigo_moneda && found.codigo_moneda !== codigoMoneda) {
       setCodigoMoneda(found.codigo_moneda);
     }
-  }, [espacioId, espaciosDisponibles, codigoMoneda, setCodigoMoneda]);
+    if (found?.tipo_espacio && found.tipo_espacio !== tipoEspacio) {
+      setTipoEspacio(found.tipo_espacio);
+    }
+  }, [espacioId, espaciosDisponibles, codigoMoneda, setCodigoMoneda, tipoEspacio, setTipoEspacio]);
+
+  const visibleNavItems = useMemo(() => {
+    if (tipoEspacio === "personal") {
+      const personalOrder = ["inicio", "movimientos", "cuentas", "reportes", "configuracion"];
+      const base = personalOrder
+        .map((k) => navItems.find((n) => n.key === k))
+        .filter((n): n is (typeof navItems)[number] => Boolean(n));
+      if (prestamos.length > 0) {
+        const loanItems = navItems.filter((n) => ["prestamos", "pagos", "contactos"].includes(n.key));
+        return [...base.slice(0, 3), ...loanItems, ...base.slice(3)];
+      }
+      return base;
+    }
+    if (tipoEspacio === "mixto") {
+      const mixtoOrder = ["inicio", "movimientos", "cuentas", "prestamos", "pagos", "contactos", "reportes", "configuracion"];
+      return mixtoOrder
+        .map((k) => navItems.find((n) => n.key === k))
+        .filter((n): n is (typeof navItems)[number] => Boolean(n));
+    }
+    return [...navItems];
+  }, [tipoEspacio, prestamos.length]);
 
   // Cargar preferencia de barra lateral minimizada desde localStorage e inicializar reloj
   useEffect(() => {
@@ -223,11 +253,17 @@ export function DashboardShell({
     };
   }, [showWorkspaceDropdown, showAlertsDropdown]);
 
-  const handleSwitchWorkspace = (id: string, nombre: string, zona?: string, moneda?: string) => {
+  const handleSwitchWorkspace = (
+    id: string,
+    nombre: string,
+    zona?: string,
+    moneda?: string,
+    tipo?: TipoEspacio,
+  ) => {
     setShowWorkspaceDropdown(false);
     setMobileNavOpen(false);
     if (id === espacioId) return;
-    setEspacio(id, nombre, zona, moneda);
+    setEspacio(id, nombre, zona, moneda, tipo);
   };
 
   // Alertas de vencimientos para la campana del header
@@ -466,7 +502,7 @@ export function DashboardShell({
                             key={esp.id}
                             type="button"
                             onClick={() =>
-                              handleSwitchWorkspace(esp.id, esp.nombre, esp.zona_horaria, esp.codigo_moneda)
+                              handleSwitchWorkspace(esp.id, esp.nombre, esp.zona_horaria, esp.codigo_moneda, esp.tipo_espacio)
                             }
                             className={`w-full text-left px-2.5 py-2 text-xs font-semibold rounded-xl flex items-center justify-between transition-colors cursor-pointer ${
                               isSelected
@@ -510,7 +546,7 @@ export function DashboardShell({
 
           {/* Navegación móvil */}
           <nav className="flex flex-col gap-0.5 px-3 mt-1 overflow-y-auto max-h-[calc(100vh-14rem)]">
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const IconComp = item.icon;
               const isActive = activePath === item.path;
 
@@ -707,7 +743,7 @@ export function DashboardShell({
                             key={esp.id}
                             type="button"
                             onClick={() =>
-                              handleSwitchWorkspace(esp.id, esp.nombre, esp.zona_horaria, esp.codigo_moneda)
+                              handleSwitchWorkspace(esp.id, esp.nombre, esp.zona_horaria, esp.codigo_moneda, esp.tipo_espacio)
                             }
                             className={`w-full text-left px-2.5 py-2 text-xs font-semibold rounded-xl flex items-center justify-between transition-colors cursor-pointer ${
                               isSelected
@@ -748,7 +784,7 @@ export function DashboardShell({
 
           {/* Navegación con Respuesta Instantánea */}
           <nav className={`flex flex-col gap-1 mt-1 ${sidebarCollapsed ? "px-2" : "px-3"}`}>
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const IconComp = item.icon;
               const isActive = activePath === item.path;
 
@@ -1422,7 +1458,11 @@ export function DashboardShell({
                 />
               )}
               {modal === "movement" && (
-                <MovimientoForm cuentas={cuentas} categorias={categorias} />
+                <MovimientoForm
+                  cuentas={cuentas}
+                  categorias={categorias}
+                  initialTipo={modalPreset?.movementType}
+                />
               )}
 
               {formError && (
@@ -3207,11 +3247,13 @@ const MOV_TYPES = [
 function MovimientoForm({
   cuentas,
   categorias = [],
+  initialTipo = "ingreso",
 }: {
   cuentas: Cuenta[];
   categorias?: Categoria[];
+  initialTipo?: "ingreso" | "gasto" | "transferencia" | "ajuste";
 }) {
-  const [tipo, setTipo] = useState<"ingreso" | "gasto" | "transferencia" | "ajuste">("ingreso");
+  const [tipo, setTipo] = useState<"ingreso" | "gasto" | "transferencia" | "ajuste">(initialTipo);
   const [ajusteSentido, setAjusteSentido] = useState<"sumar" | "restar">("sumar");
   const [cuentaOrigenId, setCuentaOrigenId] = useState(cuentas[0]?.id ?? "");
   const [categoriaNombre, setCategoriaNombre] = useState("");
