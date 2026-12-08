@@ -16,14 +16,31 @@ export async function getEspacios() {
   const { data, error } = await supabase
     .from("espacios_trabajo")
     .select(`
-      id, nombre, codigo_moneda, zona_horaria, created_at,
+      id, nombre, codigo_moneda, zona_horaria, tipo_espacio, created_at,
       miembros_espacio(rol),
       contactos(count),
-      prestamos(count)
+      prestamos(count),
+      cuentas_dinero(count),
+      transacciones(count)
     `)
     .order("created_at", { ascending: true });
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    // Fallback retrocompatible si la migración 10 aún no fue aplicada
+    const fallback = await supabase
+      .from("espacios_trabajo")
+      .select(`
+        id, nombre, codigo_moneda, zona_horaria, created_at,
+        miembros_espacio(rol),
+        contactos(count),
+        prestamos(count),
+        cuentas_dinero(count),
+        transacciones(count)
+      `)
+      .order("created_at", { ascending: true });
+    if (fallback.error) throw new Error(fallback.error.message);
+    return (fallback.data ?? []).map((e) => ({ ...e, tipo_espacio: "mixto" as const }));
+  }
   return data ?? [];
 }
 
@@ -33,6 +50,7 @@ export async function crearEspacio(formData: FormData) {
     name: formData.get("name"),
     currencyCode: formData.get("currencyCode") ?? "BOB",
     timezone: formData.get("timezone") ?? "America/La_Paz",
+    tipoEspacio: formData.get("tipoEspacio") ?? "mixto",
   };
 
   const parsed = workspaceSchema.safeParse(raw);
@@ -65,12 +83,23 @@ export async function crearEspacio(formData: FormData) {
     };
   }
 
-  const { error } = await supabase.from("espacios_trabajo").insert({
+  let { error } = await supabase.from("espacios_trabajo").insert({
     nombre: parsed.data.name,
     codigo_moneda: parsed.data.currencyCode,
     zona_horaria: parsed.data.timezone,
+    tipo_espacio: parsed.data.tipoEspacio,
     propietario_id: user.id,
   });
+
+  if (error && error.message.toLowerCase().includes("tipo_espacio")) {
+    const retry = await supabase.from("espacios_trabajo").insert({
+      nombre: parsed.data.name,
+      codigo_moneda: parsed.data.currencyCode,
+      zona_horaria: parsed.data.timezone,
+      propietario_id: user.id,
+    });
+    error = retry.error;
+  }
 
   if (error) return { error: { _global: [error.message] } };
 
@@ -153,6 +182,32 @@ export async function actualizarNombreEspacio(espacioId: string, nuevoNombre: st
   const { error } = await supabase
     .from("espacios_trabajo")
     .update({ nombre: clean })
+    .eq("id", espacioId);
+
+  if (error) return { error: error.message };
+
+  revalidatePath("/configuracion");
+  revalidatePath("/inicio");
+  revalidatePath("/espacios");
+  return { success: true };
+}
+
+export async function actualizarTipoEspacio(
+  espacioId: string,
+  tipoEspacio: "personal" | "prestamos" | "mixto",
+) {
+  if (!isValidUuid(espacioId)) return { error: "Identificador de espacio no válido" };
+  if (!["personal", "prestamos", "mixto"].includes(tipoEspacio)) {
+    return { error: "Tipo de espacio no válido" };
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/iniciar-sesion");
+
+  const { error } = await supabase
+    .from("espacios_trabajo")
+    .update({ tipo_espacio: tipoEspacio })
     .eq("id", espacioId);
 
   if (error) return { error: error.message };
